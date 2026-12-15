@@ -1,1 +1,2 @@
-# cervical-length-estimation
+# ultradino-preterm
+PreTerm prediction using foundation dino model

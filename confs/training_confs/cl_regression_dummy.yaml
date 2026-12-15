@@ -1,0 +1,67 @@
+# Settings for train_cl_dummy.py: cervical length (CL) regression on dummy data.
+# Same layout as baseline.yaml where possible.
+# Any value can be changed from the command line, for example:
+#   python train_cl_dummy.py training.epochs=5 data.draw_line=false
+
+info:
+  name: cl_regression_dummy  # results are saved in runs/<name>/
+
+seed: 0
+
+data:
+  n_train: 420               # number of pregnancies in each set
+  n_val: 90
+  n_test: 90
+  min_images: 1              # images per pregnancy: random between min and max
+  max_images: 4              # set both to 1 for image-level CL (each image is its own "pregnancy")
+  img_size: [64, 64]         # the real images are 224 x 224
+  draw_line: true            # false = images are only noise (the model should then not beat the baseline)
+  missing_fraction: 0.1      # share of pregnancies without a CL label (CL = 0, like in the real data)
+  cl_mean: 35                # CL in mm: normal(cl_mean, cl_sd), cut to [cl_min, cl_max]
+  cl_sd: 8
+  cl_min: 5
+  cl_max: 60
+  batch_size: 32             # pregnancies per batch
+  ehr_data: []               # not used in the dummy data
+  img_data: []               # not used in the dummy data (later: pixel spacing)
+
+tasks:
+  cervix:
+    - variable: CL           # same name as the CL column in Jacob's data
+      metric_type: regression
+      mask_value: 0          # CL = 0 means no measurement (used by PreTermDataset for the real data)
+      weights: 1
+      weights_multiplier: 1
+      loss:
+        func: l1             # mean absolute error, in mm
+
+training:
+  epochs: 30
+  freeze_backbone: false     # true = train only the parts on top of the backbone
+
+auxiliary:
+  method: append
+
+model:
+  backbone: dummy            # dummy = small CNN (laptop); ultradino = the real ViT (needs ultradino_finetune, NGC)
+  dummy_embed_dim: 64
+  vit:
+    dropout: 0.2
+    # weights_path: /projects/users/data/UCPH/DeepFetal/projects/preterm/other_models/weights/oversampled_vitb16_xfold.pth
+  self_attention:
+    num_heads: 4
+    num_layers: 1
+    dropout: 0.2
+    embed_dropout: 0.2
+    image_dropout: 0
+    feature_noise: 0.1
+  head:
+    layer_dims: []           # keep [] (see the README: with hidden layers the regression head does not learn)
+    dropout: 0.2
+
+optimizer:
+  lr: 1e-3
+  weight_decay: 1e-2
+
+device:
+  type: cpu                  # cuda on NGC
