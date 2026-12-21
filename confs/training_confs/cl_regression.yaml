@@ -1,0 +1,64 @@
+# Settings for train_cl.py: cervical length (CL) regression on the real data.
+# Same layout as baseline.yaml and cl_regression_dummy.yaml where possible.
+# Any value can be changed from the command line, for example:
+#   python train_cl.py data.max_exams=100 training.epochs=1
+
+info:
+  name: cl_regression        # results are saved in runs/<name>/
+
+seed: 0
+
+data:
+  train_path: ../train.parquet   # paths can be relative to the repo folder
+  test_path: ../test.parquet
+  val_fraction: 0.15         # share of the mothers in train.parquet that is used for validation
+  cl_min: 0                  # only exams with cl_min < CL_manual <= cl_max are used (mm)
+  cl_max: 100
+  max_exams: 0               # 0 = all exams. A small number (e.g. 100) gives a quick test run.
+  batch_size: 128            # images per batch (whole exams are put together until the batch is full)
+  workers: 16                # CPU workers that read the images
+  img_size: [224, 224]
+  img_data: [physical_delta_x, physical_delta_y]  # pixel size, given to the model with each image. [] = images only
+  ehr_data: []               # not used
+  segmentation: False        # not used
+  remove: []                 # not used
+
+tasks:
+  cervix:
+    - variable: CL_manual    # manual CL in mm, one value per exam (mother + study_date)
+      metric_type: regression
+      mask_value: 0          # no CL (null or 0) = not used in the loss
+      weights: 1
+      weights_multiplier: 1
+      loss:
+        func: l1             # mean absolute error, in mm
+
+training:
+  epochs: 20
+  freeze_backbone: true      # true = UltraDINO is not trained, only the parts on top of it
+
+auxiliary:
+  method: append
+
+model:
+  backbone: ultradino
+  vit:
+    dropout: 0.2
+    weights_path: ../weights/oversampled_vitb16_xfold.pth
+  self_attention:
+    num_heads: 4
+    num_layers: 1
+    dropout: 0.2
+    embed_dropout: 0.2
+    image_dropout: 0
+    feature_noise: 0.1
+  head:
+    layer_dims: []           # keep [] (see README_CL_dummy.md: with hidden layers the regression head does not learn)
+    dropout: 0.2
+
+optimizer:
+  lr: 5e-4                   # same as baseline.yaml while the ViT is frozen
+  weight_decay: 1e-2
+
+device:
+  type: cuda
